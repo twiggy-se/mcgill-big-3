@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1628">
+<title>McGill Big 3</title>
+<style>
+  :root {
+    --bg: #0a1628;
+    --bg2: #0e1d35;
+    --panel: #111f38;
+    --panel-2: #162744;
+    --line: #243a5e;
+    --text: #eaf2ff;
+    --muted: #8da2c3;
+    --accent: #38bdf8;
+    --green: #10b981;
+    --green-d: #0d9668;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: radial-gradient(1200px 600px at 50% -10%, #14305a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    width: 100%;
+    max-width: 440px;
+    padding: 14px 16px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* header */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+  .head-right { display: flex; gap: 8px; align-items: center; }
+  .pill {
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    background: rgba(56,189,248,.1);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-ghost {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-ghost[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+
+  /* sound panel */
+  .sound {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 6px 14px;
+  }
+  .sound.open { display: block; }
+  .sound label {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; font-size: 14px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .sound label:last-of-type { border-bottom: 0; }
+  .sound input[type=checkbox] { appearance: none; width: 42px; height: 24px; border-radius: 99px; background: #2a3f63; position: relative; cursor: pointer; transition: background .15s; flex: none; }
+  .sound input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .sound input[type=checkbox]:checked { background: var(--green); }
+  .sound input[type=checkbox]:checked::after { transform: translateX(18px); }
+  .sound .test { width: 100%; margin: 6px 0 8px; }
+
+  /* tabs */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tab {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--muted);
+    border-radius: 12px;
+    padding: 10px 4px;
+    font: inherit; font-size: 13.5px; font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active { color: var(--accent); border-color: var(--accent); background: rgba(56,189,248,.1); }
+
+  /* timer card */
+  .timer {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 18px 14px 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .status {
+    background: #1d3157;
+    color: #9db3d6;
+    border-radius: 999px;
+    padding: 5px 16px;
+    font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+    transition: background .2s, color .2s;
+  }
+  .ring { position: relative; width: min(220px, 62vw); aspect-ratio: 1; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { fill: none; stroke: #1b2f52; stroke-width: 12; }
+  .ring .prog { fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round; transition: stroke .2s; }
+  .ring .center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .time { font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .side { font-size: 17px; font-weight: 700; color: var(--accent); transition: color .2s; }
+  .count { font-size: 15.5px; font-weight: 700; text-align: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+  .chip {
+    min-width: 30px; text-align: center;
+    border: 1px solid var(--line);
+    background: var(--bg2);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 3px 5px;
+    font-size: 12px; font-weight: 700;
+  }
+  .chip.done { background: rgba(16,185,129,.18); border-color: rgba(16,185,129,.5); color: #6ee7b7; }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.14); }
+  .cue { margin: 0; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.4; min-height: 2.8em; }
+
+  /* phases */
+  .timer[data-phase="hold"] .status { background: rgba(16,185,129,.2); color: #6ee7b7; }
+  .timer[data-phase="hold"] .prog { stroke: var(--green); }
+  .timer[data-phase="hold"] .side { color: #6ee7b7; }
+  .timer[data-phase="rest"] .status { background: rgba(245,158,11,.2); color: #fcd34d; }
+  .timer[data-phase="rest"] .prog { stroke: var(--amber); }
+  .timer[data-phase="rest"] .side { color: #fcd34d; }
+  .timer[data-phase="paused"] .status { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .timer[data-phase="done"] .status { background: rgba(16,185,129,.25); color: #6ee7b7; }
+  .timer[data-phase="done"] .prog { stroke: var(--green); }
+  .timer[data-phase="done"] .side { color: #6ee7b7; }
+
+  /* settings */
+  .row {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .row .name { font-weight: 700; font-size: 14px; }
+  .fields { display: flex; gap: 16px; }
+  .field { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .field small { font-size: 10.5px; color: var(--muted); letter-spacing: .6px; text-transform: uppercase; font-weight: 600; }
+  .step { display: flex; align-items: center; gap: 8px; }
+  .step button {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--bg2); color: var(--text);
+    font-size: 18px; line-height: 1; cursor: pointer; padding: 0;
+    display: grid; place-items: center;
+  }
+  .step button:active { background: #1d3157; }
+  .step output { min-width: 22px; text-align: center; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid2 .row { flex-direction: column; align-items: center; gap: 6px; }
+  .locked .step button { opacity: .35; pointer-events: none; }
+
+  /* actions */
+  .actions { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-top: 2px; }
+  .btn {
+    border: 0; border-radius: 14px; padding: 15px 10px;
+    font: inherit; font-size: 15px; font-weight: 800; letter-spacing: 1px;
+    cursor: pointer; text-transform: uppercase;
+  }
+  .btn-start { background: var(--green); color: #052e22; }
+  .btn-start:active { background: var(--green-d); }
+  .btn-start.running { background: var(--amber); color: #3a2400; }
+  .btn-reset { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+  .btn-reset:active { background: #1d3157; }
+
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 360px) { .time { font-size: 44px; } .fields { gap: 10px; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <header>
+    <h1>McGill Big 3</h1>
+    <div class="head-right">
+      <span class="pill" id="roundPill">Varv 1 av 2</span>
+      <button class="btn-ghost" id="soundBtn" aria-expanded="false" aria-controls="soundPanel">Röst &amp; Ljud</button>
+    </div>
+  </header>
+
+  <section class="sound" id="soundPanel" aria-label="Röst och ljud">
+    <label>Röstinstruktioner <input type="checkbox" id="optVoice"></label>
+    <label>Pip och nedräkning <input type="checkbox" id="optBeep"></label>
+    <label>Vibration <input type="checkbox" id="optVibrate"></label>
+    <button class="btn-ghost test" id="testSound" type="button">Testa ljud</button>
+  </section>
+
+  <nav class="tabs" id="tabs" aria-label="Övningar"></nav>
+
+  <section class="timer" id="timer" data-phase="idle">
+    <div class="status" id="status">REDO ATT STARTA</div>
+    <div class="ring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="44"/>
+        <circle class="prog" id="prog" cx="50" cy="50" r="44"/>
+      </svg>
+      <div class="center">
+        <div class="time" id="time" aria-live="off">5.0</div>
+        <div class="side" id="side">Höger</div>
+      </div>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="chips" id="chips"></div>
+    <p class="cue" id="cue"></p>
+  </section>
+
+  <div id="settings"></div>
+
+  <div class="actions">
+    <button class="btn btn-start" id="startBtn">Starta pass</button>
+    <button class="btn btn-reset" id="resetBtn">Återställ</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PREP = 5; // sekunder förberedelse före varje övning
+  const EX = [
+    { name: 'Bird-dog',   hold: 'birdHold',  reps: 'birdReps',  alt: true,  unit: 'Par',
+      holdLabel: 'Håll (s)', repsLabel: 'Par (H+V)',
+      cue: 'Sträck ut motsatt arm och ben med neutral rygg.' },
+    { name: 'Curl-up',    hold: 'curlHold',  reps: 'curlReps',  alt: true,  unit: 'Par',
+      holdLabel: 'Håll (s)', repsLabel: 'Par (H+V)',
+      cue: 'Ett ben böjt, händerna under svanken. Lyft bara huvud och axlar.' },
+    { name: 'Sidoplanka', hold: 'plankHold', reps: 'plankReps', alt: false, unit: 'Rep',
+      holdLabel: 'Håll (s)', repsLabel: 'Reps / sida',
+      cue: 'Rak linje från axel till fot. Höften uppe, spänn magen.' }
+  ];
+  const DEFAULTS = {
+    birdHold: 8, birdReps: 4, curlHold: 6, curlReps: 4, plankHold: 10, plankReps: 4,
+    rest: 4, rounds: 2, voice: true, beep: true, vibrate: true
+  };
+  const LIMITS = {
+    birdHold: [1, 60], curlHold: [1, 60], plankHold: [1, 60],
+    birdReps: [1, 20], curlReps: [1, 20], plankReps: [1, 20],
+    rest: [0, 60], rounds: [1, 10]
+  };
+
+  // ---------- state ----------
+  let cfg = Object.assign({}, DEFAULTS);
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('mcgill-big3') || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem('mcgill-big3', JSON.stringify(cfg)); } catch (e) {} };
+
+  let steps = [];
+  let idx = 0;           // aktivt steg
+  let elapsed = 0;       // ms i aktivt steg
+  let running = false;
+  let started = false;   // pass påbörjat (running eller pausat)
+  let finished = false;
+  let selectedEx = 0;    // vald flik i viloläge
+  let last = 0, timerId = null, lastTickSec = Infinity;
+
+  // ---------- steg ----------
+  function sidesFor(e, reps) {
+    const s = [];
+    if (e.alt) for (let i = 0; i < reps; i++) s.push('Höger', 'Vänster');
+    else { for (let i = 0; i < reps; i++) s.push('Höger'); for (let i = 0; i < reps; i++) s.push('Vänster'); }
+    return s;
+  }
+  function buildSteps() {
+    const out = [];
+    for (let r = 0; r < cfg.rounds; r++) {
+      EX.forEach((e, ei) => {
+        const reps = cfg[e.reps], seq = sidesFor(e, reps), total = seq.length;
+        const repNo = i => e.alt ? Math.floor(i / 2) + 1 : (i % reps) + 1;
+        const base = { r, e: ei, total, reps, seq };
+        out.push({ ...base, kind: 'prep', i: 0, side: seq[0], dur: PREP, repNo: repNo(0) });
+        for (let i = 0; i < total; i++) {
+          out.push({ ...base, kind: 'hold', i, side: seq[i], dur: cfg[e.hold], repNo: repNo(i) });
+          if (i < total - 1 && cfg.rest > 0)
+            out.push({ ...base, kind: 'rest', i: i + 1, side: seq[i + 1], dur: cfg.rest, repNo: repNo(i + 1) });
+        }
+      });
+    }
+    return out;
+  }
+  const firstStepOf = (r, e) => steps.findIndex(s => s.r === r && s.e === e && s.kind === 'prep');
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const timerEl = $('timer'), progEl = $('prog'), CIRC = 2 * Math.PI * 44;
+  progEl.style.strokeDasharray = CIRC;
+
+  function buildTabs() {
+    $('tabs').innerHTML = EX.map((e, i) => `<button class="tab" data-i="${i}">${i + 1}. ${e.name}</button>`).join('');
+    $('tabs').onclick = ev => {
+      const b = ev.target.closest('.tab'); if (!b) return;
+      const ei = +b.dataset.i;
+      if (started && !finished) { idx = firstStepOf(steps[idx].r, ei); elapsed = 0; stepStart(); }
+      else { selectedEx = ei; if (finished) resetAll(); }
+      render();
+    };
+  }
+
+  function stepper(key, label) {
+    return `<div class="field"><small>${label}</small>
+      <div class="step"><button data-k="${key}" data-d="-1" aria-label="Minska">−</button>
+      <output id="v-${key}">${cfg[key]}</output>
+      <button data-k="${key}" data-d="1" aria-label="Öka">+</button></div></div>`;
+  }
+  function buildSettings() {
+    const rows = EX.map((e, i) => `<div class="row"><span class="name">${i + 1}. ${e.name}</span>
+      <div class="fields">${stepper(e.hold, e.holdLabel)}${stepper(e.reps, e.repsLabel)}</div></div>`).join('');
+    $('settings').innerHTML = `<div style="display:flex;flex-direction:column;gap:10px" id="settingsInner">${rows}
+      <div class="grid2">
+        <div class="row">${stepper('rest', 'Vila mellan reps (s)')}</div>
+        <div class="row">${stepper('rounds', 'Antal varv')}</div>
+      </div></div>`;
+    $('settingsInner').onclick = ev => {
+      const b = ev.target.closest('button[data-k]'); if (!b || started) return;
+      const k = b.dataset.k, [lo, hi] = LIMITS[k];
+      cfg[k] = Math.min(hi, Math.max(lo, cfg[k] + (+b.dataset.d)));
+      $('v-' + k).textContent = cfg[k];
+      save(); steps = buildSteps(); render();
+    };
+  }
+
+  const fmt = ms => (Math.max(0, ms) / 1000).toFixed(1);
+
+  function render() {
+    const s = steps[Math.min(idx, steps.length - 1)];
+    const idle = !started && !finished;
+    const e = EX[idle ? selectedEx : s.e];
+    const cur = idle ? steps[firstStepOf(0, selectedEx)] : s;
+
+    // fas
+    let phase = 'idle', status = 'REDO ATT STARTA';
+    if (finished) { phase = 'done'; status = 'KLART'; }
+    else if (started && !running) { phase = 'paused'; status = 'PAUSAD'; }
+    else if (started) {
+      phase = cur.kind;
+      status = cur.kind === 'prep' ? 'GÖR DIG REDO' : cur.kind === 'hold' ? 'HÅLL' : 'VILA';
+    }
+    timerEl.dataset.phase = phase;
+    $('status').textContent = status;
+
+    // tid + ring
+    const durMs = cur.dur * 1000;
+    const remaining = idle ? durMs : durMs - elapsed;
+    $('time').textContent = finished ? '✓' : fmt(remaining);
+    progEl.style.strokeDashoffset = finished ? 0 : CIRC * (1 - Math.max(0, remaining) / durMs);
+    $('side').textContent = finished ? 'Bra jobbat!'
+      : (started && cur.kind === 'rest') ? 'Vila · nästa ' + cur.side.toLowerCase()
+      : cur.side;
+
+    // räknare
+    if (finished) {
+      $('count').textContent = `${cfg.rounds} varv genomförda`;
+    } else {
+      const unit = e.unit;
+      const tot = cur.total;
+      $('count').textContent = e.alt
+        ? `${unit} ${cur.repNo} av ${cur.reps} (${tot} håll totalt)`
+        : `${unit} ${cur.repNo} av ${cur.reps} · ${cur.i < cur.reps ? 'höger' : 'vänster'} sida (${tot} håll totalt)`;
+    }
+
+    // chips
+    $('chips').innerHTML = cur.seq.map((sd, j) => {
+      const label = sd[0]; // H / V
+      let n;
+      if (e.alt) n = Math.floor(j / 2) + 1; else n = (j % cur.reps) + 1;
+      const cls = finished || (started && j < cur.i) ? 'done' : (started && j === cur.i ? 'on' : '');
+      return `<span class="chip ${cls}">${label}${n}</span>`;
+    }).join('');
+
+    $('cue').textContent = finished ? 'Passet är klart. Drick lite vatten och vila.' : e.cue;
+
+    // flikar
+    const activeEx = idle ? selectedEx : s.e;
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === activeEx));
+
+    // varv + knappar
+    const roundNo = finished ? cfg.rounds : idle ? 1 : s.r + 1;
+    $('roundPill').textContent = `Varv ${roundNo} av ${cfg.rounds}`;
+    const sb = $('startBtn');
+    sb.textContent = running ? 'Pausa' : started && !finished ? 'Fortsätt' : finished ? 'Starta om' : 'Starta pass';
+    sb.classList.toggle('running', running);
+    $('settings').classList.toggle('locked', started && !finished);
+  }
+
+  // ---------- ljud / röst / vibration ----------
+  let actx = null;
+  function ensureAudio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  function beep(freq = 660, ms = 120, vol = 0.25) {
+    if (!cfg.beep || !actx) return;
+    try {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + ms / 1000);
+      o.connect(g).connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + ms / 1000 + 0.02);
+    } catch (e) {}
+  }
+  let svVoice = null;
+  function pickVoice() {
+    try {
+      const v = speechSynthesis.getVoices();
+      svVoice = v.find(x => /^sv/i.test(x.lang)) || null;
+    } catch (e) {}
+  }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text) {
+    if (!cfg.voice || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'sv-SE'; if (svVoice) u.voice = svVoice;
+      u.rate = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function vibrate(p) { if (cfg.vibrate && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
+
+  function stepStart() {
+    lastTickSec = Infinity;
+    const s = steps[idx], e = EX[s.e];
+    if (s.kind === 'prep') {
+      say(`${e.name}. Gör dig redo. ${s.side}.`);
+      beep(520, 100);
+    } else if (s.kind === 'hold') {
+      say(`${s.side}. Håll.`);
+      beep(880, 260, 0.3); vibrate(200);
+    } else {
+      say('Vila.');
+      beep(440, 160); vibrate(80);
+    }
+  }
+
+  // ---------- skärm hålls på ----------
+  let wake = null;
+  async function lockScreen() { try { if ('wakeLock' in navigator && !wake) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+  function unlockScreen() { try { wake && wake.release(); } catch (e) {} wake = null; }
+  document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') { wake = null; lockScreen(); } });
+
+  // ---------- motor ----------
+  function tick() {
+    if (!running) return;
+    const now = performance.now();
+    elapsed += now - last; last = now;
+    while (running && elapsed >= steps[idx].dur * 1000) {
+      elapsed -= steps[idx].dur * 1000;
+      idx++;
+      if (idx >= steps.length) { finish(); return; }
+      stepStart();
+    }
+    const remaining = steps[idx].dur - elapsed / 1000;
+    const sec = Math.ceil(remaining);
+    if (sec <= 3 && sec >= 1 && sec < lastTickSec) { beep(700, 70, 0.18); }
+    lastTickSec = Math.min(lastTickSec, sec);
+    render();
+  }
+  function finish() {
+    running = false; finished = true; started = false;
+    clearInterval(timerId); unlockScreen();
+    idx = steps.length - 1;
+    beep(880, 200); setTimeout(() => beep(1175, 350), 230); vibrate([200, 100, 200, 100, 400]);
+    say('Bra jobbat. Passet är klart.');
+    render();
+  }
+  function startPause() {
+    ensureAudio();
+    if (finished) resetAll();
+    if (running) {
+      running = false; clearInterval(timerId); unlockScreen();
+      try { speechSynthesis.cancel(); } catch (e) {}
+    } else {
+      if (!started) {
+        started = true; finished = false;
+        steps = buildSteps();
+        idx = firstStepOf(0, selectedEx); elapsed = 0;
+        stepStart();
+      }
+      running = true; last = performance.now();
+      clearInterval(timerId); timerId = setInterval(tick, 50);
+      lockScreen();
+    }
+    render();
+  }
+  function resetAll() {
+    running = false; started = false; finished = false;
+    clearInterval(timerId); unlockScreen();
+    try { speechSynthesis.cancel(); } catch (e) {}
+    steps = buildSteps(); idx = 0; elapsed = 0; selectedEx = 0;
+    render();
+  }
+
+  // ---------- init ----------
+  buildTabs(); buildSettings();
+  steps = buildSteps();
+
+  $('startBtn').onclick = startPause;
+  $('resetBtn').onclick = resetAll;
+
+  $('soundBtn').onclick = () => {
+    const open = $('soundPanel').classList.toggle('open');
+    $('soundBtn').setAttribute('aria-expanded', open);
+  };
+  [['optVoice', 'voice'], ['optBeep', 'beep'], ['optVibrate', 'vibrate']].forEach(([id, k]) => {
+    const el = $(id); el.checked = !!cfg[k];
+    el.onchange = () => { cfg[k] = el.checked; save(); };
+  });
+  $('testSound').onclick = () => { ensureAudio(); beep(880, 260, 0.3); vibrate(200); say('Höger. Håll.'); };
+
+  render();
+})();
+</script>
+</body>
+</html>
