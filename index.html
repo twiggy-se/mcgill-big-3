@@ -234,7 +234,7 @@
         <circle class="prog" id="prog" cx="50" cy="50" r="44"/>
       </svg>
       <div class="center">
-        <div class="time" id="time" aria-live="off">5.0</div>
+        <div class="time" id="time" aria-live="off">15.0</div>
         <div class="side" id="side">Höger</div>
       </div>
     </div>
@@ -255,7 +255,8 @@
 (() => {
   'use strict';
 
-  const PREP = 5; // sekunder förberedelse före varje övning
+  const PREP = 15;        // sekunder förberedelse vid passtart och före varje ny övning
+  const SIDE_SWITCH = 10; // minsta vila (s) när man byter sida i sidoplankan
   const EX = [
     { name: 'Bird-dog',   hold: 'birdHold',  reps: 'birdReps',  alt: true,  unit: 'Par',
       holdLabel: 'Håll (s)', repsLabel: 'Par (H+V)',
@@ -308,8 +309,13 @@
         out.push({ ...base, kind: 'prep', i: 0, side: seq[0], dur: PREP, repNo: repNo(0) });
         for (let i = 0; i < total; i++) {
           out.push({ ...base, kind: 'hold', i, side: seq[i], dur: cfg[e.hold], repNo: repNo(i) });
-          if (i < total - 1 && cfg.rest > 0)
-            out.push({ ...base, kind: 'rest', i: i + 1, side: seq[i + 1], dur: cfg.rest, repNo: repNo(i + 1) });
+          if (i < total - 1) {
+            // sidoplankan byter sida efter sista repen på första sidan
+            const swap = !e.alt && i === reps - 1;
+            const dur = swap ? Math.max(SIDE_SWITCH, cfg.rest) : cfg.rest;
+            if (dur > 0)
+              out.push({ ...base, kind: 'rest', swap, i: i + 1, side: seq[i + 1], dur, repNo: repNo(i + 1) });
+          }
         }
       });
     }
@@ -370,7 +376,7 @@
     else if (started && !running) { phase = 'paused'; status = 'PAUSAD'; }
     else if (started) {
       phase = cur.kind;
-      status = cur.kind === 'prep' ? 'GÖR DIG REDO' : cur.kind === 'hold' ? 'HÅLL' : 'VILA';
+      status = cur.kind === 'prep' ? 'GÖR DIG REDO' : cur.kind === 'hold' ? 'HÅLL' : cur.swap ? 'BYT SIDA' : 'VILA';
     }
     timerEl.dataset.phase = phase;
     $('status').textContent = status;
@@ -381,7 +387,7 @@
     $('time').textContent = finished ? '✓' : fmt(remaining);
     progEl.style.strokeDashoffset = finished ? 0 : CIRC * (1 - Math.max(0, remaining) / durMs);
     $('side').textContent = finished ? 'Bra jobbat!'
-      : (started && cur.kind === 'rest') ? 'Vila · nästa ' + cur.side.toLowerCase()
+      : (started && cur.kind === 'rest') ? (cur.swap ? 'Byt till ' : 'Vila · nästa ') + cur.side.toLowerCase()
       : cur.side;
 
     // räknare
@@ -477,7 +483,7 @@
       say(`${s.side}. Håll.`);
       beep(880, 260, 0.3); vibrate(200);
     } else {
-      say('Vila.');
+      say(s.swap ? `Byt sida. ${s.side}.` : 'Vila.');
       beep(440, 160); vibrate(80);
     }
   }
