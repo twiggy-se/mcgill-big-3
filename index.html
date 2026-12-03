@@ -129,7 +129,7 @@
   }
   .time { font-size: 52px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
   .side { font-size: 17px; font-weight: 700; color: var(--accent); transition: color .2s; }
-  .count { font-size: 15.5px; font-weight: 700; text-align: center; }
+  .count { font-size: 15.5px; font-weight: 700; text-align: center; min-height: 2.6em; display: flex; align-items: center; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
   .chip {
     min-width: 30px; text-align: center;
@@ -182,7 +182,15 @@
   .locked .step button { opacity: .35; pointer-events: none; }
 
   /* actions */
-  .actions { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-top: 2px; }
+  .actions {
+    display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px;
+    /* knapparna följer med så Pausa alltid är nåbar utan scroll */
+    position: sticky; bottom: 0; z-index: 5;
+    margin: 2px -16px calc(-24px - env(safe-area-inset-bottom));
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(10,22,40,0) 0%, rgba(10,22,40,.92) 35%, var(--bg) 100%);
+  }
+  button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   .btn {
     border: 0; border-radius: 14px; padding: 15px 10px;
     font: inherit; font-size: 15px; font-weight: 800; letter-spacing: 1px;
@@ -416,7 +424,7 @@
   function ensureAudio() {
     try {
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
+      if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
     } catch (e) {}
   }
   function beep(freq = 660, ms = 120, vol = 0.25) {
@@ -438,14 +446,23 @@
     } catch (e) {}
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function say(text) {
+  let sayTimer = null;
+  function say(text, always) {
     if (!cfg.voice || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'sv-SE'; if (svVoice) u.voice = svVoice;
-      u.rate = 1.05;
-      speechSynthesis.speak(u);
+      clearTimeout(sayTimer);
+      // Safari tappar ett speak() som kommer direkt efter cancel(); vänta en aning.
+      // Och prata aldrig medan passet är pausat.
+      sayTimer = setTimeout(() => {
+        if (!running && !always) return;
+        try {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'sv-SE'; if (svVoice) u.voice = svVoice;
+          u.rate = 1.05;
+          speechSynthesis.speak(u);
+        } catch (e) {}
+      }, 80);
     } catch (e) {}
   }
   function vibrate(p) { if (cfg.vibrate && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
@@ -467,8 +484,17 @@
 
   // ---------- skärm hålls på ----------
   let wake = null;
-  async function lockScreen() { try { if ('wakeLock' in navigator && !wake) wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
-  function unlockScreen() { try { wake && wake.release(); } catch (e) {} wake = null; }
+  async function lockScreen() {
+    try {
+      if (!('wakeLock' in navigator) || wake) return;
+      const w = await navigator.wakeLock.request('screen');
+      if (running) wake = w; else w.release().catch(() => {}); // pausad medan vi väntade
+    } catch (e) {}
+  }
+  function unlockScreen() {
+    const w = wake; wake = null;
+    try { if (w) { const p = w.release(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
+  }
   document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') { wake = null; lockScreen(); } });
 
   // ---------- motor ----------
@@ -493,27 +519,37 @@
     clearInterval(timerId); unlockScreen();
     idx = steps.length - 1;
     beep(880, 200); setTimeout(() => beep(1175, 350), 230); vibrate([200, 100, 200, 100, 400]);
-    say('Bra jobbat. Passet är klart.');
+    say('Bra jobbat. Passet är klart.', true);
     render();
   }
-  function startPause() {
-    ensureAudio();
-    if (finished) resetAll();
-    if (running) {
-      running = false; clearInterval(timerId); unlockScreen();
-      try { speechSynthesis.cancel(); } catch (e) {}
-    } else {
-      if (!started) {
-        started = true; finished = false;
-        steps = buildSteps();
-        idx = firstStepOf(0, selectedEx); elapsed = 0;
-        stepStart();
-      }
-      running = true; last = performance.now();
-      clearInterval(timerId); timerId = setInterval(tick, 50);
-      lockScreen();
-    }
+  function pauseRun() {
+    // Tillståndet ändras och skärmen ritas om FÖRST. Ljud, röst och skärmlås
+    // är bara bieffekter och får aldrig hindra pausen (Safari är kinkig där).
+    if (running) elapsed += performance.now() - last;
+    running = false;
+    clearInterval(timerId); timerId = null;
     render();
+    try { unlockScreen(); } catch (e) {}
+    try { speechSynthesis.cancel(); } catch (e) {}
+    try { if (actx && actx.state === 'running') actx.suspend().catch(() => {}); } catch (e) {}
+  }
+  function resumeRun() {
+    if (finished) resetAll();
+    if (!started) {
+      started = true; finished = false;
+      steps = buildSteps();
+      idx = firstStepOf(0, selectedEx); elapsed = 0;
+    }
+    const fresh = elapsed === 0;
+    running = true; last = performance.now();
+    clearInterval(timerId); timerId = setInterval(tick, 50);
+    render();
+    try { ensureAudio(); } catch (e) {}
+    if (fresh) stepStart();
+    try { lockScreen(); } catch (e) {}
+  }
+  function startPause() {
+    if (running) pauseRun(); else resumeRun();
   }
   function resetAll() {
     running = false; started = false; finished = false;
@@ -538,7 +574,7 @@
     const el = $(id); el.checked = !!cfg[k];
     el.onchange = () => { cfg[k] = el.checked; save(); };
   });
-  $('testSound').onclick = () => { ensureAudio(); beep(880, 260, 0.3); vibrate(200); say('Höger. Håll.'); };
+  $('testSound').onclick = () => { ensureAudio(); beep(880, 260, 0.3); vibrate(200); say('Höger. Håll.', true); };
 
   render();
 })();
