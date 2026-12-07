@@ -84,6 +84,7 @@
     cursor: pointer;
   }
   .sound label:last-of-type { border-bottom: 0; }
+  .sound .hint { margin: 0 0 8px; font-size: 12px; line-height: 1.4; color: var(--muted); }
   .sound input[type=checkbox] { appearance: none; width: 42px; height: 24px; border-radius: 99px; background: #2a3f63; position: relative; cursor: pointer; transition: background .15s; flex: none; }
   .sound input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
   .sound input[type=checkbox]:checked { background: var(--green); }
@@ -227,6 +228,8 @@
     <label>Röstinstruktioner <input type="checkbox" id="optVoice"></label>
     <label>Pip och nedräkning <input type="checkbox" id="optBeep"></label>
     <label>Vibration <input type="checkbox" id="optVibrate"></label>
+    <label>Blanda med podd/musik <input type="checkbox" id="optMix"></label>
+    <p class="hint">På: podden fortsätter spela, men telefonen får inte stå på ljudlöst. Av: ljudet hörs även på ljudlöst, men podden pausas.</p>
     <button class="btn-ghost test" id="testSound" type="button">Testa ljud</button>
   </section>
 
@@ -278,7 +281,7 @@
     birdHold: 8, curlHold: 6, plankHold: 10,
     // reps per sida, per övning och set: set 1 och 2 = 4, set 3 = 2 (fler set får också 2)
     reps: { bird: [4, 4, 2], curl: [4, 4, 2], plank: [4, 4, 2] },
-    rest: 10, rounds: 3, voice: true, beep: true, vibrate: true
+    rest: 10, rounds: 3, voice: true, beep: true, vibrate: true, mix: true
   };
   const MAX_SETS = 10, REPS_LIMIT = [1, 20];
   const LIMITS = {
@@ -462,7 +465,7 @@
   // ---------- ljud / röst / vibration ----------
   // Safari/iOS: "ambient" gör att våra pip och vår röst blandas med andra appars ljud
   // (podcast, musik) i stället för att stoppa dem. Följer då även ringsignalsknappen.
-  function mixWithOthers() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} }
+  function mixWithOthers() { try { if (navigator.audioSession) navigator.audioSession.type = cfg.mix ? 'ambient' : 'playback'; } catch (e) {} }
   mixWithOthers();
   let actx = null;
   function ensureAudio() {
@@ -512,7 +515,8 @@
   }
   function loadClips() {
     if (clipsLoading || !actx) return;
-    clipsLoading = Promise.all(Object.keys(CLIPS).map(k => new Promise(res => {
+    // vänta aldrig längre än 4 s på avkodningen: då tar reservrösten över
+    clipsLoading = Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.all(Object.keys(CLIPS).map(k => new Promise(res => {
       try {
         const p = actx.decodeAudioData(b64ToBuf(CLIPS[k]), buf => {
           // klippen har tystnad före/efter: hitta var ljudet börjar och slutar
@@ -525,7 +529,7 @@
         }, () => res());
         if (p && p.catch) p.catch(() => res());
       } catch (e) { res(); }
-    })));
+    })))]);
   }
   function pickVoice() {
     try { svVoice = speechSynthesis.getVoices().find(x => /^sv/i.test(x.lang)) || null; } catch (e) {}
@@ -669,9 +673,9 @@
     const open = $('soundPanel').classList.toggle('open');
     $('soundBtn').setAttribute('aria-expanded', open);
   };
-  [['optVoice', 'voice'], ['optBeep', 'beep'], ['optVibrate', 'vibrate']].forEach(([id, k]) => {
+  [['optVoice', 'voice'], ['optBeep', 'beep'], ['optVibrate', 'vibrate'], ['optMix', 'mix']].forEach(([id, k]) => {
     const el = $(id); el.checked = !!cfg[k];
-    el.onchange = () => { cfg[k] = el.checked; save(); };
+    el.onchange = () => { cfg[k] = el.checked; save(); mixWithOthers(); };
   });
   $('testSound').onclick = () => { ensureAudio(); beep(880, 260, 0.3); vibrate(200); say(['hoger', 'hall'], true); };
 
