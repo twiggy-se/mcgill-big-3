@@ -460,8 +460,13 @@
   }
 
   // ---------- ljud / röst / vibration ----------
+  // Safari/iOS: "ambient" gör att våra pip och vår röst blandas med andra appars ljud
+  // (podcast, musik) i stället för att stoppa dem. Följer då även ringsignalsknappen.
+  function mixWithOthers() { try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} }
+  mixWithOthers();
   let actx = null;
   function ensureAudio() {
+    mixWithOthers();
     try {
       if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state !== 'running') { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); }
