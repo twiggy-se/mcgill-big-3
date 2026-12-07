@@ -89,7 +89,16 @@
   .sound input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
   .sound input[type=checkbox]:checked { background: var(--green); }
   .sound input[type=checkbox]:checked::after { transform: translateX(18px); }
-  .sound .test { width: 100%; margin: 6px 0 8px; }
+  .sound .test {
+    width: 100%; margin: 6px 0 10px; padding: 12px;
+    background: var(--accent); border-color: var(--accent); color: #05263a;
+    font-size: 14px; font-weight: 800; letter-spacing: .5px;
+    box-shadow: 0 3px 0 #1a86b8;
+    transition: transform .06s, box-shadow .06s, filter .06s;
+  }
+  .sound .test:active { transform: translateY(3px); box-shadow: 0 0 0 #1a86b8; filter: brightness(.9); }
+  .btn { transition: transform .06s, filter .06s; }
+  .btn:active { transform: scale(.97); filter: brightness(.9); }
 
   /* tabs */
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -243,7 +252,7 @@
         <circle class="prog" id="prog" cx="50" cy="50" r="44"/>
       </svg>
       <div class="center">
-        <div class="time" id="time" aria-live="off">15.0</div>
+        <div class="time" id="time" aria-live="off">10.0</div>
         <div class="side" id="side">Höger</div>
       </div>
     </div>
@@ -264,7 +273,8 @@
 (() => {
   'use strict';
 
-  const PREP = 15;        // sekunder förberedelse vid passtart och före varje ny övning
+  const PREP = 15;        // sekunder förberedelse före varje ny övning
+  const PREP_START = 10;  // sekunder förberedelse när passet startas
   const SIDE_SWITCH = 10; // minsta vila (s) när man byter sida i sidoplankan
   const EX = [
     { key: 'bird', name: 'Bird-dog',   hold: 'birdHold',  alt: true,  unit: 'Par',
@@ -331,7 +341,7 @@
         const reps = cfg.reps[e.key][r], seq = sidesFor(e, reps), total = seq.length;
         const repNo = i => e.alt ? Math.floor(i / 2) + 1 : (i % reps) + 1;
         const base = { r, e: ei, total, reps, seq };
-        out.push({ ...base, kind: 'prep', i: 0, side: seq[0], dur: PREP, repNo: repNo(0) });
+        out.push({ ...base, kind: 'prep', i: 0, side: seq[0], dur: (r === 0 && ei === selectedEx) ? PREP_START : PREP, repNo: repNo(0) });
         for (let i = 0; i < total; i++) {
           out.push({ ...base, kind: 'hold', i, side: seq[i], dur: cfg[e.hold], repNo: repNo(i) });
           if (i < total - 1) {
@@ -359,7 +369,7 @@
       const b = ev.target.closest('.tab'); if (!b) return;
       const ei = +b.dataset.i;
       if (started && !finished) { idx = firstStepOf(steps[idx].r, ei); elapsed = 0; stepStart(); }
-      else { selectedEx = ei; if (finished) resetAll(); }
+      else { if (finished) resetAll(); selectedEx = ei; steps = buildSteps(); }
       render();
     };
   }
@@ -658,7 +668,7 @@
     running = false; started = false; finished = false;
     clearInterval(timerId); unlockScreen();
     stopVoice();
-    steps = buildSteps(); idx = 0; elapsed = 0; selectedEx = 0;
+    selectedEx = 0; steps = buildSteps(); idx = 0; elapsed = 0;
     render();
   }
 
