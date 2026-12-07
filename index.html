@@ -177,6 +177,12 @@
   }
   .step button:active { background: #1d3157; }
   .step output { min-width: 22px; text-align: center; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .row.col { flex-direction: column; align-items: stretch; gap: 8px; }
+  .exhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .setlabel { font-size: 10.5px; color: var(--muted); letter-spacing: .6px; text-transform: uppercase; font-weight: 600; }
+  .sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+  .sets .field { background: var(--bg2); border-radius: 10px; padding: 6px 2px; }
+  .sets .step { gap: 5px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .grid2 .row { flex-direction: column; align-items: center; gap: 6px; }
   .locked .step button { opacity: .35; pointer-events: none; }
@@ -212,7 +218,7 @@
   <header>
     <h1>McGill Big 3</h1>
     <div class="head-right">
-      <span class="pill" id="roundPill">Varv 1 av 2</span>
+      <span class="pill" id="roundPill">Set 1 av 3</span>
       <button class="btn-ghost" id="soundBtn" aria-expanded="false" aria-controls="soundPanel">Röst &amp; Ljud</button>
     </div>
   </header>
@@ -258,30 +264,46 @@
   const PREP = 15;        // sekunder förberedelse vid passtart och före varje ny övning
   const SIDE_SWITCH = 10; // minsta vila (s) när man byter sida i sidoplankan
   const EX = [
-    { name: 'Bird-dog',   hold: 'birdHold',  reps: 'birdReps',  alt: true,  unit: 'Par',
-      holdLabel: 'Håll (s)', repsLabel: 'Par (H+V)',
+    { key: 'bird', name: 'Bird-dog',   hold: 'birdHold',  alt: true,  unit: 'Par',
+      holdLabel: 'Håll (s)',
       cue: 'Sträck ut motsatt arm och ben med neutral rygg.' },
-    { name: 'Curl-up',    hold: 'curlHold',  reps: 'curlReps',  alt: true,  unit: 'Par',
-      holdLabel: 'Håll (s)', repsLabel: 'Par (H+V)',
+    { key: 'curl', name: 'Curl-up',    hold: 'curlHold',  alt: true,  unit: 'Par',
+      holdLabel: 'Håll (s)',
       cue: 'Ett ben böjt, händerna under svanken. Lyft bara huvud och axlar.' },
-    { name: 'Sidoplanka', hold: 'plankHold', reps: 'plankReps', alt: false, unit: 'Rep',
-      holdLabel: 'Håll (s)', repsLabel: 'Reps / sida',
+    { key: 'plank', name: 'Sidoplanka', hold: 'plankHold', alt: false, unit: 'Rep',
+      holdLabel: 'Håll (s)',
       cue: 'Rak linje från axel till fot. Höften uppe, spänn magen.' }
   ];
   const DEFAULTS = {
-    birdHold: 8, birdReps: 4, curlHold: 6, curlReps: 4, plankHold: 10, plankReps: 4,
-    rest: 10, rounds: 2, voice: true, beep: true, vibrate: true
+    birdHold: 8, curlHold: 6, plankHold: 10,
+    // reps per sida, per övning och set: set 1 och 2 = 4, set 3 = 2 (fler set får också 2)
+    reps: { bird: [4, 4, 2], curl: [4, 4, 2], plank: [4, 4, 2] },
+    rest: 10, rounds: 3, voice: true, beep: true, vibrate: true
   };
+  const MAX_SETS = 10, REPS_LIMIT = [1, 20];
   const LIMITS = {
     birdHold: [1, 60], curlHold: [1, 60], plankHold: [1, 60],
-    birdReps: [1, 20], curlReps: [1, 20], plankReps: [1, 20],
-    rest: [0, 60], rounds: [1, 10]
+    rest: [0, 60], rounds: [1, MAX_SETS]
   };
 
   // ---------- state ----------
-  let cfg = Object.assign({}, DEFAULTS);
-  try { Object.assign(cfg, JSON.parse(localStorage.getItem('mcgill-big3') || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem('mcgill-big3', JSON.stringify(cfg)); } catch (e) {} };
+  const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+  const defReps = (key, set) => { const a = DEFAULTS.reps[key]; return set < a.length ? a[set] : a[a.length - 1]; };
+  let cfg = JSON.parse(JSON.stringify(DEFAULTS));
+  try {
+    const v2 = localStorage.getItem('mcgill-big3-v2');
+    const saved = JSON.parse(v2 || localStorage.getItem('mcgill-big3') || '{}');
+    // äldre sparade inställningar hade en enda reps-siffra och 2 varv: de tas inte med
+    if (!v2) delete saved.rounds;
+    for (const k of Object.keys(DEFAULTS)) {
+      if (k === 'reps' || saved[k] === undefined || typeof saved[k] !== typeof DEFAULTS[k]) continue;
+      cfg[k] = LIMITS[k] ? clamp(saved[k], LIMITS[k]) : saved[k];
+    }
+    if (saved.reps) for (const k of Object.keys(DEFAULTS.reps))
+      if (Array.isArray(saved.reps[k])) saved.reps[k].slice(0, MAX_SETS).forEach((n, i) => { if (Number.isFinite(n)) cfg.reps[k][i] = clamp(Math.round(n), REPS_LIMIT); });
+  } catch (e) {}
+  for (const k of Object.keys(cfg.reps)) for (let i = 0; i < MAX_SETS; i++) if (!Number.isFinite(cfg.reps[k][i])) cfg.reps[k][i] = defReps(k, i);
+  const save = () => { try { localStorage.setItem('mcgill-big3-v2', JSON.stringify(cfg)); } catch (e) {} };
 
   let steps = [];
   let idx = 0;           // aktivt steg
@@ -303,7 +325,7 @@
     const out = [];
     for (let r = 0; r < cfg.rounds; r++) {
       EX.forEach((e, ei) => {
-        const reps = cfg[e.reps], seq = sidesFor(e, reps), total = seq.length;
+        const reps = cfg.reps[e.key][r], seq = sidesFor(e, reps), total = seq.length;
         const repNo = i => e.alt ? Math.floor(i / 2) + 1 : (i % reps) + 1;
         const base = { r, e: ei, total, reps, seq };
         out.push({ ...base, kind: 'prep', i: 0, side: seq[0], dur: PREP, repNo: repNo(0) });
@@ -339,25 +361,37 @@
     };
   }
 
-  function stepper(key, label) {
+  function stepperHtml(attrs, id, val, label) {
     return `<div class="field"><small>${label}</small>
-      <div class="step"><button data-k="${key}" data-d="-1" aria-label="Minska">−</button>
-      <output id="v-${key}">${cfg[key]}</output>
-      <button data-k="${key}" data-d="1" aria-label="Öka">+</button></div></div>`;
+      <div class="step"><button type="button" ${attrs} data-d="-1" aria-label="Minska">−</button>
+      <output id="${id}">${val}</output>
+      <button type="button" ${attrs} data-d="1" aria-label="Öka">+</button></div></div>`;
   }
+  const stepper = (k, label) => stepperHtml(`data-k="${k}"`, 'v-' + k, cfg[k], label);
   function buildSettings() {
-    const rows = EX.map((e, i) => `<div class="row"><span class="name">${i + 1}. ${e.name}</span>
-      <div class="fields">${stepper(e.hold, e.holdLabel)}${stepper(e.reps, e.repsLabel)}</div></div>`).join('');
+    const rows = EX.map((e, i) => {
+      const sets = Array.from({ length: cfg.rounds }, (_, r) =>
+        stepperHtml(`data-ex="${e.key}" data-set="${r}"`, `v-${e.key}-${r}`, cfg.reps[e.key][r], `Set ${r + 1}`)).join('');
+      return `<div class="row col"><div class="exhead"><span class="name">${i + 1}. ${e.name}</span>${stepper(e.hold, e.holdLabel)}</div>
+        <div class="setlabel">Reps / sida</div><div class="sets">${sets}</div></div>`;
+    }).join('');
     $('settings').innerHTML = `<div style="display:flex;flex-direction:column;gap:10px" id="settingsInner">${rows}
       <div class="grid2">
         <div class="row">${stepper('rest', 'Vila mellan reps (s)')}</div>
-        <div class="row">${stepper('rounds', 'Antal varv')}</div>
+        <div class="row">${stepper('rounds', 'Antal set')}</div>
       </div></div>`;
     $('settingsInner').onclick = ev => {
-      const b = ev.target.closest('button[data-k]'); if (!b || started) return;
-      const k = b.dataset.k, [lo, hi] = LIMITS[k];
-      cfg[k] = Math.min(hi, Math.max(lo, cfg[k] + (+b.dataset.d)));
-      $('v-' + k).textContent = cfg[k];
+      const b = ev.target.closest('button[data-d]'); if (!b || started) return;
+      const d = +b.dataset.d;
+      if (b.dataset.ex) {
+        const a = cfg.reps[b.dataset.ex], r = +b.dataset.set;
+        a[r] = clamp(a[r] + d, REPS_LIMIT);
+        $(`v-${b.dataset.ex}-${r}`).textContent = a[r];
+      } else {
+        const k = b.dataset.k;
+        cfg[k] = clamp(cfg[k] + d, LIMITS[k]);
+        if (k === 'rounds') buildSettings(); else $('v-' + k).textContent = cfg[k];
+      }
       save(); steps = buildSteps(); render();
     };
   }
@@ -392,7 +426,7 @@
 
     // räknare
     if (finished) {
-      $('count').textContent = `${cfg.rounds} varv genomförda`;
+      $('count').textContent = `${cfg.rounds} set genomförda`;
     } else {
       const unit = e.unit;
       const tot = cur.total;
@@ -418,7 +452,7 @@
 
     // varv + knappar
     const roundNo = finished ? cfg.rounds : idle ? 1 : s.r + 1;
-    $('roundPill').textContent = `Varv ${roundNo} av ${cfg.rounds}`;
+    $('roundPill').textContent = `Set ${roundNo} av ${cfg.rounds}`;
     const sb = $('startBtn');
     sb.textContent = running ? 'Pausa' : started && !finished ? 'Fortsätt' : finished ? 'Starta om' : 'Starta pass';
     sb.classList.toggle('running', running);
